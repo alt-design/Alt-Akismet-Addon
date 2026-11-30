@@ -24,7 +24,19 @@
     },
     "config": {
         "allow-plugins": {
-            "pixelfear/composer-dist-plugin": true
+            "pixelfear/composer-dist-plugin": true,
+            "pestphp/pest-plugin": true
+        }
+    },
+    "require-dev": {
+        "pestphp/pest": "^4.4",
+        "pestphp/pest-plugin-laravel": "^4.1",
+        "orchestra/testbench": "^11.1",
+        "statamic/eloquent-driver": "^5.14"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AltDesign\\AltAkismet\\Tests\\": "tests"
         }
     }
 }
