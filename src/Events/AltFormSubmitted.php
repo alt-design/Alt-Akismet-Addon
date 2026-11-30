@@ -1,7 +1,9 @@
 <?php namespace AltDesign\AltAkismet\Events;
 
 use Statamic\Events;
+use AltDesign\AltAkismet\Akismet\Client;
 use AltDesign\AltAkismet\Helpers\HandleSubmission;
+use AltDesign\AltAkismet\Support\StatamicSpam;
 
 class AltFormSubmitted
 {
@@ -144,7 +146,7 @@ class AltFormSubmitted
             'comment_content' => $this->attemptGetContent($data, $event->submission->form()->fields()),
         );
         // Todo, check the returns here, for some reason they didn't seem to behave when returning true/false from the function??
-        if($this->akismet_comment_check(env("ALT_AKISMET_API_KEY"), $data, $submission)) {
+        if($this->akismet_comment_check(config('alt-akismet.api_key'), $data, $submission)) {
             return true;
         } else {
             return false;
@@ -153,50 +155,24 @@ class AltFormSubmitted
 
     public function akismet_comment_check($api_key, $data, $submission)
     {
-        $request = 'api_key=' . urlencode($api_key) . //Required
-            '&blog=' . urlencode($data['blog']) . //Required
-            '&user_ip=' . urlencode($data['user_ip']) . //Required
-            '&user_agent=' . urlencode($data['user_agent']) .
-            '&referrer=' . urlencode($data['referrer']) .
-            '&permalink=' . urlencode($data['permalink']) .
-            '&comment_type=' . urlencode($data['comment_type']) .
-            '&comment_author=' . urlencode($data['comment_author']) .
-            '&comment_author_email=' . urlencode($data['comment_author_email']) .
-            '&comment_content=' . urlencode($data['comment_content']);
-        $host = $http_host = 'rest.akismet.com';
-        $path = '/1.1/comment-check';
-        $port = 443;
-        $akismet_ua = "Alt Akismet 1.0.0 | Akismet/3.1.7";
-        $content_length = strlen($request);
-        $http_request = "POST $path HTTP/1.0\r\n";
-        $http_request .= "Host: $host\r\n";
-        $http_request .= "Content-Type: application/x-www-form-urlencoded\r\n";
-        $http_request .= "Content-Length: {$content_length}\r\n";
-        $http_request .= "User-Agent: {$akismet_ua}\r\n";
-        $http_request .= "\r\n";
-        $http_request .= $request;
-        $response = '';
+        $verdict = app(Client::class)->isSpam($api_key, $data) ? "spam" : "ham";
 
-        if (false != ($fs = @fsockopen('ssl://' . $http_host, $port, $errno, $errstr, 10))) {
-            fwrite($fs, $http_request);
-            while (!feof($fs)) {
-                $response .= fgets($fs, 1160); // One TCP-IP packet
+        // Statamic keeps spam submissions itself: flag it and leave the storing to Statamic.
+        if (StatamicSpam::supported()) {
+            $this->recordVerdict($submission, $verdict, $data);
+
+            if ($verdict == "spam") {
+                $submission->markAsSpam();
+                return false;
             }
-            fclose($fs);
-            $response = explode("\r\n\r\n", $response, 2);
+
+            return true;
         }
 
         //add an ID
         $submission->id = uniqid();
 
-        //add the comment check result.
-        $submission->alt_akismet = ($response[1] ?? '') == "true" ? "spam" : "ham";
-
-        // Add what we assumed the name, email and content to be, as this is what we checked.
-        $submission->alt_akismet_name = $data['comment_author'];
-        $submission->alt_akismet_email = $data['comment_author_email'];
-        $submission->alt_akismet_content = $data['comment_content'];
-        $submission->alt_form_slug = $submission->form()->handle();
+        $this->recordVerdict($submission, $verdict, $data);
 
         //need to move this to when form is saved - TODO
         $formSubmission = new HandleSubmission();
@@ -207,5 +183,17 @@ class AltFormSubmitted
             $formSubmission->moveSubmissionToAltAkismet($submission, "spam");
             return false; // Should disable notifs etc?
         }
+    }
+
+    protected function recordVerdict($submission, $verdict, $data)
+    {
+        //add the comment check result.
+        $submission->alt_akismet = $verdict;
+
+        // Add what we assumed the name, email and content to be, as this is what we checked.
+        $submission->alt_akismet_name = $data['comment_author'];
+        $submission->alt_akismet_email = $data['comment_author_email'];
+        $submission->alt_akismet_content = $data['comment_content'];
+        $submission->alt_form_slug = $submission->form()->handle();
     }
 }

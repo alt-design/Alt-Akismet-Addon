@@ -22,6 +22,29 @@ composer require alt-design/alt-akismet
 
 Once you've got this puppy installed, add `ALT_AKISMET_API_KEY` to your `.env` file, pop your key in, off you go!
 
+The key is read through `config('alt-akismet.api_key')`, so it keeps working when your config is cached (`php artisan config:cache`). If you'd rather set it somewhere other than `.env`, publish the config file:
+
+``` bash
+php artisan vendor:publish --tag=alt-akismet-config
+```
+
+## Where submissions are kept
+
+### Statamic 6.44 and later
+
+Statamic keeps spam submissions itself from 6.44, so the addon no longer keeps anything of its own. It asks Akismet about each submission and, when the answer is spam, marks the submission as spam and leaves the rest to Statamic:
+
+- Spam is stored with the form's other submissions, wherever your site keeps them (files, or the database with `statamic/eloquent-driver`). Nothing is written to `content/alt-akismet`, so the addon works on a read-only filesystem.
+- Spam is hidden from the form's normal submissions list, sends no emails, and is deleted by Statamic after 30 days (`delete_spam_submissions_after` in `config/statamic/forms.php`).
+- A form that doesn't store submissions doesn't keep its spam either.
+- The **Alt Akismet** page in the control panel lists every submission Akismet has checked. **Report Ham** on a caught submission turns it into a normal submission and sends the form's emails, as if it had never been caught. **Report Spam** moves a submission out of the normal list. These do the same as Statamic's own **Mark as Not Spam** and **Mark as Spam** actions and need the same permission (**Manage form spam**).
+
+**Upgrading a site:** there is nothing to run. Submissions already let through are in Statamic and stay listed. The copies in `content/alt-akismet` from before the upgrade are no longer read: spam caught before the upgrade is not carried over, and once you no longer need it you can delete that folder.
+
+### Statamic 6.0 to 6.43
+
+Nothing changes: the addon keeps a copy of each checked submission in `content/alt-akismet`, as it always has.
+
 ## Questions etc
 
 Drop us a big shout-out if you have any questions, comments, or concerns. We're always looking to improve our addons, so if you have any feature requests, we'd love to hear them.

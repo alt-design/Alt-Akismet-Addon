@@ -4,3 +4,6 @@ package-lock.json
 /vendor
 vite.hot
 .DS_*
+.phpunit.result.cache
+.phpunit.cache
+tests/__fixtures__

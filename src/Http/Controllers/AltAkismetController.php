@@ -3,9 +3,12 @@
 use Illuminate\Http\Request;
 use AltDesign\AltAkismet\Helpers\Data;
 use AltDesign\AltAkismet\Helpers\HandleSubmission;
+use AltDesign\AltAkismet\Support\StatamicSpam;
 use Inertia\Inertia;
 use Statamic\Fields\BlueprintRepository;
 use Statamic\Facades\File;
+use Statamic\Facades\FormSubmission;
+use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 
 /**
@@ -48,6 +51,13 @@ class AltAkismetController {
 
     public function submission($submission)
     {
+        // Statamic has the submission, spam or not: show it there.
+        if (StatamicSpam::supported()) {
+            abort_unless($found = FormSubmission::find($submission), 404);
+
+            return redirect(cp_route('forms.submissions.show', [$found->form()->handle(), $found->id()]));
+        }
+
         // Publish form
         // Get an array of values
         $data = YAML::parse(File::get(base_path('content/alt-akismet/'.$submission . '.yaml')));
@@ -75,6 +85,12 @@ class AltAkismetController {
     {
         $type = $request->type;
         $id = $request->id;
+
+        // The same permission as Statamic's own Mark as Spam and Mark as Not Spam.
+        if (StatamicSpam::supported()) {
+            abort_unless($found = FormSubmission::find($id), 404);
+            abort_unless(User::current()->can($type == 'spam' ? 'markAsSpam' : 'markAsNotSpam', $found), 403);
+        }
 
         $formSubmission = new HandleSubmission();
         $formSubmission->updateSubmissionInAltAkismet($id, $type);

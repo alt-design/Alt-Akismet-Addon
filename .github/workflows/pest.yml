@@ -1,0 +1,39 @@
+name: Pest Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [8.3, 8.4]
+        # Latest: Statamic stores spam submissions itself. 6.35: the addon keeps its own copies.
+        statamic: [latest, '6.35']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, pdo, sqlite, pdo_sqlite, bcmath, intl, gd, exif, iconv, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Use Statamic 6.35
+        if: matrix.statamic == '6.35'
+        run: composer require --dev --no-interaction --no-progress -W "statamic/cms:6.35.*" "statamic/eloquent-driver:5.13.*"
+
+      - name: Run Pest tests
+        run: vendor/bin/pest
