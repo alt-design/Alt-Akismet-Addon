@@ -1,6 +1,8 @@
 <?php namespace AltDesign\AltAkismet\Helpers;
 
+use AltDesign\AltAkismet\Support\StatamicSpam;
 use Illuminate\Support\Facades\File;
+use Statamic\Facades\FormSubmission;
 use Statamic\Facades\YAML;
 use Statamic\Filesystem\Manager;
 
@@ -14,6 +16,26 @@ class Data
     public function __construct($type)
     {
         $this->type = $type;
+
+        // Statamic keeps the submissions, spam included: list the ones Akismet has checked.
+        if (StatamicSpam::supported()) {
+            $this->data = FormSubmission::query()
+                ->whereNotNull('alt_akismet')
+                ->orderByDesc('date')
+                ->get()
+                ->map(fn ($submission) => [
+                    'alt_akismet' => $submission->isSpam() ? 'spam' : 'ham',
+                    'alt_akismet_name' => $submission->get('alt_akismet_name'),
+                    'alt_akismet_email' => $submission->get('alt_akismet_email'),
+                    'alt_akismet_content' => $submission->get('alt_akismet_content'),
+                    'alt_form_slug' => $submission->form()->handle(),
+                    'alt_akismet_id' => $submission->id(),
+                ])
+                ->values()
+                ->all();
+
+            return;
+        }
 
         // New up Stat File Manager
         $this->manager = new Manager();

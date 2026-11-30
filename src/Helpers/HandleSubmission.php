@@ -1,7 +1,9 @@
 <?php namespace AltDesign\AltAkismet\Helpers;
 
+use AltDesign\AltAkismet\Support\StatamicSpam;
 use Illuminate\Support\Facades\Storage;
 use Statamic\Facades\File;
+use Statamic\Facades\FormSubmission;
 use Statamic\Facades\YAML;
 use Statamic\Filesystem\Manager;
 
@@ -10,6 +12,11 @@ class HandleSubmission
     public $manager;
 
     public function __construct(){
+        // Nothing of ours to keep where Statamic stores spam submissions itself.
+        if (StatamicSpam::supported()) {
+            return;
+        }
+
         // New up Stat File Manager
         $this->manager = new Manager();
 
@@ -28,6 +35,10 @@ class HandleSubmission
 
     public static function updateSubmissionInAltAkismet($id, $type)
     {
+        if (StatamicSpam::supported()) {
+            return static::updateStatamicSubmission($id, $type);
+        }
+
         // update the type in the submission
         $manager = new Manager();
         $submission = $manager->disk()->get('content/alt-akismet/'.$id.'.yaml'); // We'll always have this one
@@ -48,5 +59,34 @@ class HandleSubmission
             // If we're marking ham - add the real submission back to the forms
             File::copy(base_path('/content/alt-akismet/'.$id.'.yaml'), storage_path('/forms/'.$submission['alt_form_slug'].'/'.$id.'.yaml'));
         }
+    }
+
+    /**
+     * Report Spam and Report Ham where Statamic stores spam submissions itself: the same
+     * as its own Mark as Spam and Mark as Not Spam actions.
+     */
+    protected static function updateStatamicSubmission($id, $type)
+    {
+        if (! $submission = FormSubmission::find($id)) {
+            return false;
+        }
+
+        if ($type == 'spam') {
+            $submission->markAsSpam()->save();
+
+            return true;
+        }
+
+        $submission->markAsNotSpam();
+
+        // A submission caught as spam was never finished: finishing it now stores it as a
+        // normal submission and sends the form's emails, as if it had not been caught.
+        if ($submission->isPartial()) {
+            return $submission->finalize() !== false;
+        }
+
+        $submission->save();
+
+        return true;
     }
 }
