@@ -1,26 +1,40 @@
 <?php
 
-it('does not fail when the name, email and message are lists', function () {
-    $this->submitHam([
-        'name' => ['Sam', 'Example'],
-        'email' => ['sam@example.test'],
-        'message' => ['Could you call me back?'],
+use AltDesign\AltAkismet\Events\AltFormSubmitted;
+
+it('checks the text inside lists, so spam sent as a list is still judged', function () {
+    $this->submitSpam([
+        'name' => ['Cheap', 'Watches'],
+        'email' => ['bot@example.test'],
+        'message' => ['Cheap watches', ['click here', 'now']],
     ])->assertSessionHasNoErrors();
 
     expect($this->akismet->checks)->toHaveCount(1)
         ->and($this->akismet->checks[0])->toMatchArray([
-            'comment_author' => '',
-            'comment_author_email' => '',
-            'comment_content' => '',
+            'comment_author' => 'Cheap Watches',
+            'comment_author_email' => 'bot@example.test',
+            'comment_content' => 'Cheap watches click here now',
         ]);
 });
 
-it('reads a list in any of the guessed fields as empty', function () {
-    $listener = new AltDesign\AltAkismet\Events\AltFormSubmitted;
+it('still stores a list submission as spam when Akismet says so', function () {
+    $this->submitSpam(['message' => ['Cheap watches', 'click here']])->assertSessionHasNoErrors();
+
+    expect($this->submissions('spam'))->toHaveCount(1);
+});
+
+it('reads lists in the guessed fields as text', function () {
+    $listener = new AltFormSubmitted;
     $data = collect(['first_name' => ['Sam'], 'last_name' => ['Example'], 'email_address' => ['a@b.test']]);
 
-    expect($listener->attemptGetName($data))->toBe(' ')
-        ->and($listener->attemptGetEmail($data))->toBe('')
+    expect($listener->attemptGetName($data))->toBe('Sam Example')
+        ->and($listener->attemptGetEmail($data))->toBe('a@b.test');
+});
+
+it('ignores objects and nulls, and copes with an empty submission', function () {
+    $listener = new AltFormSubmitted;
+
+    expect($listener->attemptGetName(collect(['name' => [null, new stdClass, 'Sam']])))->toBe('Sam')
         ->and($listener->attemptGetName(collect()))->toBe('')
         ->and($listener->attemptGetEmail(collect()))->toBe('');
 });

@@ -1,5 +1,6 @@
 <?php namespace AltDesign\AltAkismet\Events;
 
+use Illuminate\Support\Arr;
 use Statamic\Events;
 use AltDesign\AltAkismet\Akismet\Client;
 use AltDesign\AltAkismet\Helpers\HandleSubmission;
@@ -124,15 +125,17 @@ class AltFormSubmitted
     }
 
     /**
-     * A submitted value as text. Anything that is not a string or a number, such as a list
-     * of values, counts as empty.
+     * A submitted value as text. A list of values becomes its text joined with spaces, and
+     * anything that is not a string or a number, such as an object or null, adds nothing.
      *
      * @param mixed $value
      * @return string
      */
     protected function text($value)
     {
-        return is_string($value) || is_int($value) || is_float($value) ? (string) $value : '';
+        $parts = array_filter(Arr::flatten(Arr::wrap($value)), 'is_scalar');
+
+        return implode(' ', array_map('strval', $parts));
     }
 
     public function commentCheck($event)
