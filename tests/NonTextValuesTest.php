@@ -23,30 +23,35 @@ class NonTextValuesTest extends TestCase
         };
     }
 
-    public function test_lists_in_name_email_and_message_read_as_empty(): void
+    public function test_text_inside_lists_is_what_akismet_is_asked_to_check(): void
     {
         $listener = new AltFormSubmitted;
         $data = new Collection([
-            'name' => ['Sam', 'Example'],
-            'email' => ['sam@example.test'],
-            'message' => ['Could you call me back?'],
+            'name' => ['Cheap', 'Watches'],
+            'email' => ['bot@example.test'],
+            'message' => ['Cheap watches', ['click here', 'now']],
         ]);
         $fields = new Collection(['name' => $this->field('text'), 'email' => $this->field('text'), 'message' => $this->field('textarea')]);
 
-        $this->assertSame('', $listener->attemptGetName($data));
-        $this->assertSame('', $listener->attemptGetEmail($data));
-        $this->assertSame('', $listener->attemptGetContent($data, $fields));
+        $this->assertSame('Cheap Watches', $listener->attemptGetName($data));
+        $this->assertSame('bot@example.test', $listener->attemptGetEmail($data));
+        $this->assertSame('Cheap watches click here now', $listener->attemptGetContent($data, $fields));
     }
 
-    public function test_lists_in_the_guessed_fallback_fields_read_as_empty(): void
+    public function test_lists_in_the_guessed_fallback_fields_read_as_text(): void
     {
         $listener = new AltFormSubmitted;
-        $data = new Collection(['first_name' => ['Sam'], 'last_name' => ['Example'], 'other' => ['x']]);
-        $fields = new Collection(['other' => $this->field('text')]);
+        $data = new Collection(['first_name' => ['Sam'], 'last_name' => ['Example'], 'email_address' => ['a@b.test']]);
 
-        $this->assertSame(' ', $listener->attemptGetName($data));
-        $this->assertSame('', $listener->attemptGetEmail($data));
-        $this->assertSame('', $listener->attemptGetContent($data, $fields));
+        $this->assertSame('Sam Example', $listener->attemptGetName($data));
+        $this->assertSame('a@b.test', $listener->attemptGetEmail($data));
+    }
+
+    public function test_objects_and_nulls_add_nothing(): void
+    {
+        $listener = new AltFormSubmitted;
+
+        $this->assertSame('Sam', $listener->attemptGetName(new Collection(['name' => [null, new \stdClass, 'Sam']])));
     }
 
     public function test_an_empty_submission_reads_as_empty(): void
