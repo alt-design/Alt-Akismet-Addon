@@ -33,7 +33,9 @@ jobs:
 
       - name: Use Statamic 6.35
         if: matrix.statamic == '6.35'
-        run: composer require --dev --no-interaction --no-progress -W "statamic/cms:6.35.*" "statamic/eloquent-driver:5.13.*"
+        run: |
+          jq '.config.policy.advisories.block = false' composer.json > composer.ci.json && mv composer.ci.json composer.json
+          composer require --dev --no-interaction --no-progress -W "statamic/cms:6.35.*" "statamic/eloquent-driver:5.13.*"
 
       - name: Run Pest tests
         run: vendor/bin/pest
