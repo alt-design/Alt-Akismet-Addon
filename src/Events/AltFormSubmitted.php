@@ -1,5 +1,6 @@
 <?php namespace AltDesign\AltAkismet\Events;
 
+use Illuminate\Support\Arr;
 use Statamic\Events;
 use AltDesign\AltAkismet\Helpers\HandleSubmission;
 
@@ -24,25 +25,25 @@ class AltFormSubmitted
     {
         // Default to the first key, as name is _usually_ the first field
         $data = $data->toArray();
-        $name = $data[array_keys($data)[0]];
+        $name = $this->text($data[array_key_first($data)] ?? null);
 
         // Check if there's a field called name
         if (isset($data['name'])) {
-            $name = $data['name'];
+            $name = $this->text($data['name']);
         }
 
         // Check if there's a field called first_name
         if (isset($data['first_name'])) {
-            $name = $data['first_name'];
+            $name = $this->text($data['first_name']);
         }
 
         // Check if there's a field called last_name
         if (isset($data['last_name'])) {
             // If there's a first name, append, if not, set
             if (isset($data['first_name'])) {
-                $name .= ' ' . $data['last_name'];
+                $name .= ' ' . $this->text($data['last_name']);
             } else {
-                $name = $data['last_name'];
+                $name = $this->text($data['last_name']);
             }
         }
 
@@ -59,23 +60,21 @@ class AltFormSubmitted
     {
         // It's potentially the second field? Better than nothing??
         $data = $data->toArray();
-        $email = $data[array_keys($data)[1] ?? ''] ?? '';
+        $email = $this->text($data[array_keys($data)[1] ?? ''] ?? null);
 
         // Check if there's a field called email
         if (isset($data['email'])) {
-            $email = $data['email'];
+            $email = $this->text($data['email']);
         }
 
         // Check if there's a field called email_address
         if (isset($data['email_address'])) {
-            $email = $data['email_address'];
+            $email = $this->text($data['email_address']);
         }
 
         // Loop through, looking for the @ symbol and domain?
         foreach($data as $item) {
-            if(is_array($item)) {
-                continue;
-            }
+            $item = $this->text($item);
             if (strpos($item, '@') !== false && strpos($item, '.') !== false) {
                 $email = $item;
                 break;
@@ -103,24 +102,38 @@ class AltFormSubmitted
 
         // If there's a textarea, use that
         if ($fieldTypes->contains('textarea')) {
-            $content = $data[$fieldTypes->search('textarea')];
+            $content = $this->text($data[$fieldTypes->search('textarea')] ?? null);
         } else {
-            $content = $data[array_keys($data)[0]];
+            $content = $this->text($data[array_key_first($data)] ?? null);
 
             if (isset($data['message'])) {
-                $content = $data['message'];
+                $content = $this->text($data['message']);
             }
 
             if (isset($data['comment'])) {
-                $content = $data['comment'];
+                $content = $this->text($data['comment']);
             }
 
             if (isset($data['content'])) {
-                $content = $data['content'];
+                $content = $this->text($data['content']);
             }
         }
 
         return $content;
+    }
+
+    /**
+     * A submitted value as text. A list of values becomes its text joined with spaces, and
+     * anything that is not a string or a number, such as an object or null, adds nothing.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    protected function text($value)
+    {
+        $parts = array_filter(Arr::flatten(Arr::wrap($value)), 'is_scalar');
+
+        return implode(' ', array_map('strval', $parts));
     }
 
     public function commentCheck($event)

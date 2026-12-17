@@ -17,5 +17,14 @@
                 "AltDesign\\AltAkismet\\ServiceProvider"
             ]
         }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5",
+        "illuminate/support": "^11.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AltDesign\\AltAkismet\\Tests\\": "tests"
+        }
     }
 }
