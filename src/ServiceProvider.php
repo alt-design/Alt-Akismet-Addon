@@ -83,7 +83,7 @@ class ServiceProvider extends AddonServiceProvider
                 $response = explode( "\r\n\r\n", $response, 2 );
             }
 
-            if ( 'valid' == $response[1] ) {
+            if ( 'valid' == ($response[1] ?? null) ) {
                 return true;
             } else {
                 return false;
