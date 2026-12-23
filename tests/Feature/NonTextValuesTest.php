@@ -1,6 +1,8 @@
 <?php
 
 use AltDesign\AltAkismet\Events\AltFormSubmitted;
+use AltDesign\AltAkismet\Support\StatamicSpam;
+use Statamic\Facades\YAML;
 
 it('checks the text inside lists, so spam sent as a list is still judged', function () {
     $this->submitSpam([
@@ -20,7 +22,16 @@ it('checks the text inside lists, so spam sent as a list is still judged', funct
 it('still stores a list submission as spam when Akismet says so', function () {
     $this->submitSpam(['message' => ['Cheap watches', 'click here']])->assertSessionHasNoErrors();
 
-    expect($this->submissions('spam'))->toHaveCount(1);
+    if (StatamicSpam::supported()) {
+        expect($this->submissions('spam'))->toHaveCount(1);
+
+        return;
+    }
+
+    $ownCopies = array_map(fn ($file) => YAML::parse(file_get_contents($file)), glob($this->ownCopiesPath().'/*.yaml'));
+
+    expect($ownCopies)->toHaveCount(1)
+        ->and($ownCopies[0])->toMatchArray(['alt_akismet' => 'spam']);
 });
 
 it('reads lists in the guessed fields as text', function () {
